@@ -1,0 +1,16 @@
+import {useState} from 'react';
+import {Link,useNavigate} from 'react-router-dom';
+import {Plus,ArrowRight,Users,LockKeyhole,LogOut,Settings,BookOpen} from 'lucide-react';
+import {useApp} from './App.jsx';
+import {createRoom,joinRoom} from './rooms.js';
+import {PageHeader,Button,Alert} from './components.jsx';
+import {AccountDialog} from './AccountDialog.jsx';
+export function RoomsPage(){
+  const {data,refresh,logout}=useApp(),navigate=useNavigate();const [busy,setBusy]=useState(false),[error,setError]=useState(''),[settings,setSettings]=useState(false);
+  async function create(e){e.preventDefault();setBusy(true);setError('');try{const room=await createRoom(data.user,new FormData(e.currentTarget).get('title'));await refresh();navigate(`/room/${room.roomId}#${room.fragment}`);}catch(e){setError(e.message);}finally{setBusy(false);}}
+  async function join(e){e.preventDefault();setBusy(true);setError('');try{const url=new URL(new FormData(e.currentTarget).get('invite').trim(),location.origin);if(url.origin!==location.origin||!/^\/room\/[a-f0-9-]{36}$/.test(url.pathname))throw Error('Paste a full CodeNest invitation from this site.');await joinRoom(url.pathname.split('/')[2],data.user,url.hash.slice(1));await refresh();navigate(url.pathname+url.hash);}catch(e){setError(e.message);}finally{setBusy(false);}}
+  return <><PageHeader><Link className="cn-muted-link" to="/progress"><BookOpen size={15}/>My learning</Link><Button onClick={()=>setSettings(true)}><Settings size={15}/>Account</Button><button className="cn-icon-button" aria-label="Sign out" onClick={()=>logout()}><LogOut size={16}/></button></PageHeader><main className="cn-room-home"><div className="cn-home-intro"><div className="cn-eyebrow">MAKE SPACE FOR A NEW SKILL</div><h1>Welcome, {data.user.name}.</h1><p>Start on your own. Invite a friend. Learn something together.</p></div><Alert>{error}</Alert><div className="cn-room-choices"><section><span className="cn-symbol"><Plus/></span><h2>Create your room</h2><p>A private Python workspace for you and up to two friends.</p><form onSubmit={create}><label>Room name<input name="title" required maxLength={50} defaultValue="Python playground"/></label><Button primary disabled={busy}>Create room<ArrowRight size={16}/></Button></form></section><section><span className="cn-symbol secondary"><Users/></span><h2>Join your team</h2><p>Have an invitation? Your shared workspace is one step away.</p><form onSubmit={join}><label>Room invitation<input name="invite" required type="text" autoComplete="off" placeholder="Paste your private invitation link"/></label><Button disabled={busy}>Join room<ArrowRight size={16}/></Button></form></section></div>
+    {!!data.rooms.length&&<section className="cn-recent"><div><h2>Pick up where you left off</h2><span className="cn-small">Your recent private rooms</span></div>{data.rooms.slice(0,8).map((room,i)=><Link key={room.room_id} to={'/room/'+room.room_id}><LockKeyhole size={17}/><span>Saved workspace {data.rooms.length-i}<small>Created {new Date(room.created_at).toLocaleDateString()}</small></span><ArrowRight size={15}/></Link>)}</section>}
+    <p className="cn-small cn-home-foot"><ShieldText/>Rooms are invite-only. Share invitations only with your team.</p></main>{settings&&<AccountDialog onClose={()=>setSettings(false)}/>}</>;
+}
+function ShieldText(){return <LockKeyhole size={13}/>;}
