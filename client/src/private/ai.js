@@ -1,6 +1,6 @@
 import {useSyncExternalStore} from 'react';
 import manifest from './model-manifest.json';
-import {inspectModel,downloadModel} from './model-download.js';
+import {inspectModel} from './model-download.js';
 export {manifest};
 const PREFERENCE='codenest-local-ai-v1';
 let state={status:'off',bytes:0,total:manifest.total,message:'',cached:false,inspected:false,mock:false,model:'Compatible local model',gpuMB:0},engine,worker,controller,epoch=0,initializing,inspection,restoring,cancelInference;
@@ -23,8 +23,7 @@ export async function capability(){
   if(estimate?.quota&&estimate.quota-(estimate.usage||0)<manifest.total-state.bytes+128000000)throw Error(`This browser needs more free storage. Allow approximately ${Math.ceil((manifest.total+128000000)/1000000)} MB for the tutor.`);
   return adapter;
 }
-async function downloadFiles(signal){await downloadModel(manifest,signal,bytes=>notify({bytes}));notify({cached:true});}
-function friendly(error){const message=String(error?.message||error);if(/device lost|GPUDevice|device was lost/i.test(message))return 'The graphics device reset while running the tutor. Reload the saved tutor and retry, or use reviewed hints.';if(/out of memory|memory allocation|OOM/i.test(message))return 'This device ran out of graphics memory. Close other graphics-heavy tabs, retry once, or use reviewed hints.';return message.slice(0,300);}
+function friendly(error){const message=String(error?.message||error);if(/device lost|GPUDevice|device was lost/i.test(message))return 'The graphics device reset while running the tutor. Reload the saved tutor and retry, or use reviewed hints.';if(/out of memory|memory allocation|OOM/i.test(message))return 'This device ran out of graphics memory. Close other graphics-heavy tabs, retry once, or use reviewed hints.';if(/failed to fetch|networkerror|load failed/i.test(message))return 'The model download could not reach its host. Check the internet connection, firewall or VPN, then retry.';return message.slice(0,300);}
 function mockReply(schema){if(schema?.properties?.title)return JSON.stringify({title:'Double a number',brief:'Write solve(n) to return twice the integer n.',starter_lines:['def solve(n):','    pass'],reference_lines:['def solve(n):','    total = 0','    for _ in range(2):','        total += n','    return total'],tests:[{args_json:'[0]',expected_json:'0'},{args_json:'[2]',expected_json:'4'},{args_json:'[-3]',expected_json:'-6'}]});if(schema?.properties?.readability)return JSON.stringify({readability:1,robustness:1,summary:'Demo guidance is active because local AI is unavailable.',comments:[]});return 'Local AI is unavailable on this device. Try one small change, run the code, and compare the result with what you expected.';}
 function chooseModels(prebuiltAppConfig,adapter){const models=new Map(prebuiltAppConfig.model_list.map(model=>[model.model_id,model]));const ids=adapter.features.has('shader-f16')?[...MODEL_IDS,manifest.id]:[...MODEL_IDS.slice(1),manifest.id],seen=new Set(),selected=[];for(const id of ids){const model=models.get(id);if(model&&!seen.has(model.model_id)){seen.add(model.model_id);selected.push(model);}}console.info('CodeNest local AI candidates:',selected.map(model=>model.model_id));return selected;}
 async function createEngine(signal,attempt){
@@ -49,13 +48,7 @@ export function enableAI({download=false,remember=true}={}){
   const attempt=++epoch;controller=new AbortController();const signal=controller.signal;
   initializing=(async()=>{
     try{
-      notify({status:'checking',message:'Checking this device…',mock:false});await abortable(cachedModel({force:true}),signal);signal.throwIfAborted();const adapter=await abortable(capability(),signal);signal.throwIfAborted();if(!adapter.features.has('shader-f16')&&state.cached)notify({cached:false,bytes:0});
-      if(!state.cached&&adapter.features.has('shader-f16')){
-        if(!download)throw Error('Some model files are missing. Choose Download to restore them.');
-        notify({status:'downloading',message:'Downloading verified model files…'});
-        const run=()=>{signal.throwIfAborted();return downloadFiles(signal);};
-        if(navigator.locks)await navigator.locks.request('codenest-model-download',{ifAvailable:true},async lock=>{if(!lock)throw Error('A tutor download is already running in another tab. Wait there, then reload this setup page.');await run();});else await run();
-      }
+      notify({status:'checking',message:'Checking this device…',mock:false});await abortable(cachedModel({force:true}),signal);signal.throwIfAborted();await abortable(capability(),signal);signal.throwIfAborted();
       if(attempt!==epoch)return;
       notify({status:'loading',message:'Preparing your local tutor…'});
       const timer=setTimeout(()=>{if(attempt===epoch){stopAI();notify({status:'error',message:'The device took too long to prepare the tutor. Saved files remain available.'});}},180000);
