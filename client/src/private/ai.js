@@ -3,7 +3,7 @@ import manifest from './model-manifest.json';
 import {inspectModel} from './model-download.js';
 export {manifest};
 const PREFERENCE='codenest-local-ai-v1';
-let state={status:'off',bytes:0,total:manifest.total,message:'',cached:false,inspected:false,mock:false,model:'Compatible local model',gpuMB:0},engine,worker,controller,epoch=0,initializing,inspection,restoring,cancelInference;
+let state={status:'off',bytes:0,total:manifest.total,progress:0,message:'',cached:false,inspected:false,mock:false,model:'Compatible local model',gpuMB:0},engine,worker,controller,epoch=0,initializing,inspection,restoring,cancelInference;
 const listeners=new Set();
 const notify=patch=>{state={...state,...patch};listeners.forEach(listener=>listener());};
 const MODEL_IDS=['Qwen2.5-Coder-0.5B-Instruct-q4f16_1-MLC','Qwen2.5-Coder-0.5B-Instruct-q4f32_1-MLC','SmolLM2-360M-Instruct-q4f32_1-MLC'];
@@ -13,7 +13,7 @@ export function setAIPreference(value){try{if(value)localStorage.setItem(PREFERE
 export async function cachedModel({force=false}={}){
   if(!force&&state.inspected)return state.cached;
   if(inspection)return inspection;
-  inspection=inspectModel(manifest).then(result=>{notify({...result,inspected:true});return result.cached;}).finally(()=>{inspection=null;});
+  inspection=inspectModel(manifest).then(result=>{notify({...result,progress:Math.max(0,Math.min(1,(result.bytes||0)/manifest.total)),inspected:true});return result.cached;}).finally(()=>{inspection=null;});
   return inspection;
 }
 export async function capability(){
@@ -31,7 +31,7 @@ async function createEngine(signal,attempt){
   const appConfig=prebuiltAppConfig||{model_list:[{model:manifest.base,model_id:manifest.id,model_lib:manifest.wasm,required_features:['shader-f16'],vram_required_MB:manifest.gpuMB,overrides:{context_window_size:manifest.context}}]};
   const adapter=await capability(),candidates=chooseModels(appConfig,adapter);if(!candidates.length)throw Error('No compatible local AI model is available in this WebLLM version.');
   let lastError;
-  for(const model of candidates){try{worker?.terminate();worker=new Worker(new URL('./ai-worker.js',import.meta.url),{type:'module'});notify({message:`Loading ${model.model_id}…`,model:model.model_id,gpuMB:model.vram_required_MB||0});console.info('CodeNest loading local AI:',model.model_id);return await abortable(CreateWebWorkerMLCEngine(worker,model.model_id,{appConfig:{...appConfig,cacheBackend:'cache'},initProgressCallback:progress=>{if(attempt===epoch)notify({message:progress.text,bytes:Math.max(state.bytes,Math.round(manifest.total*Math.max(0,Math.min(1,progress.progress||0))))});},logLevel:'ERROR'}),signal);}catch(error){lastError=error;console.error(`CodeNest model failed: ${model.model_id}`,error);worker?.terminate();worker=null;}}
+  for(const model of candidates){try{worker?.terminate();worker=new Worker(new URL('./ai-worker.js',import.meta.url),{type:'module'});notify({message:`Loading ${model.model_id}…`,model:model.model_id,gpuMB:model.vram_required_MB||0,bytes:0,progress:0,cached:false});console.info('CodeNest loading local AI:',model.model_id);return await abortable(CreateWebWorkerMLCEngine(worker,model.model_id,{appConfig:{...appConfig,cacheBackend:'cache'},initProgressCallback:report=>{if(attempt===epoch){const progress=Math.max(0,Math.min(1,Number(report.progress)||0));notify({message:report.text,progress,bytes:Math.round(manifest.total*progress)});}},logLevel:'ERROR'}),signal);}catch(error){lastError=error;console.error(`CodeNest model failed: ${model.model_id}`,error);worker?.terminate();worker=null;}}
   throw lastError||Error('No local AI model could be loaded.');
 }
 export function stopAI(message='Local AI stopped. Completed downloads are kept.'){
@@ -54,7 +54,7 @@ export function enableAI({download=false,remember=true}={}){
       const timer=setTimeout(()=>{if(attempt===epoch){stopAI();notify({status:'error',message:'The device took too long to prepare the tutor. Saved files remain available.'});}},180000);
       let loaded;
       try{loaded=await createEngine(signal,attempt);}finally{clearTimeout(timer);}
-      if(attempt!==epoch)return;engine=loaded;notify({status:'ready',message:'Ready · runs on this device',cached:true,bytes:manifest.total});
+      if(attempt!==epoch)return;engine=loaded;notify({status:'ready',message:'Ready · runs on this device',cached:true,bytes:manifest.total,progress:1});
     }catch(error){console.error('CodeNest local AI load failed:',error);if(attempt===epoch){worker?.terminate();engine=null;worker=null;notify({status:'ready',mock:true,message:`${error.name==='AbortError'?'Local AI was stopped.':friendly(error)} Using demo guidance instead.`});}}
     finally{if(attempt===epoch)initializing=null;}
   })();return initializing;

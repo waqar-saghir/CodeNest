@@ -32,7 +32,7 @@ function Workspace({roomId,learning}){
   useEffect(()=>{
     let active=true,client;
     (async()=>{try{
-      await joinRoom(roomId,data.user,location.hash.slice(1));if(!active)return;
+      const joined=await joinRoom(roomId,data.user,location.hash.slice(1));if(!active)return;
       if(!aiPreference()&&!sessionStorage.getItem('cn-ai-choice:'+roomId)){navigate(`/room/${roomId}/setup${learning?'?next=learn':''}${location.hash}`,{replace:true});return;}
       client=connectPrivateRoom(roomId,data.user,event=>{
         if(!active)return;
@@ -43,7 +43,7 @@ function Workspace({roomId,learning}){
         if(event.type==='task'){setTask(event.task);setSubmission(event.submission);setReport(event.report);}
         if(event.type==='error')setError(event.error);
         if(event.type==='cursor'){const member=roomRef.current?.members?.find(m=>m.id===event.by);setCursor(`${member?.name||'A teammate'} is editing ${FILES[event.file]} · line ${event.line}`);}
-      });collab.current=client;
+      },joined);collab.current=client;
       await client.ready;
       await refresh();
     }catch(e){if(active)setError(e.message);}})();
@@ -70,7 +70,7 @@ function Workspace({roomId,learning}){
     });
   }
   async function waitSaved(){for(let i=0;i<50;i++){if(collab.current.saved())return;await new Promise(resolve=>setTimeout(resolve,100));}throw Error('Wait for the room to reconnect and all changes to save.');}
-  async function prepare(next){await collab.current.task('prepare',{task:next,minutes:next.minutes});replaceMain(next.starter);await waitSaved();setModal('');setNotice('Your challenge is prepared. The host can start the timer when everyone is ready.');}
+  async function prepare(next){replaceMain(next.starter);await collab.current.task('prepare',{task:next,minutes:next.minutes,update:collab.current.snapshot()});setModal('');setNotice('Your challenge is prepared. The host can start the timer when everyone is ready.');}
   async function submitTask(){if(Object.values(collab.current.getFiles()).reduce((n,code)=>n+code.length,0)>6000)throw Error('For local AI evaluation, shorten your file to 6,000 characters before submitting.');await waitSaved();await collab.current.task('submit');setNotice('The exact saved file is frozen. Evaluate the submission to create your report.');}
   async function evaluate(){if(!submission||!task)return;setReviewing(true);reviewAbort.current=new AbortController();await safely(async()=>{const files=await collab.current.frozenFiles(submission),value=await evaluateTask(task,files,runner.current,setNotice,reviewAbort.current.signal);await collab.current.task('report',{report:value,submissionId:submission.id});setModal('report');});setReviewing(false);}
   const seconds=task?.deadline?Math.max(0,Math.ceil((task.deadline-clock)/1000)):0;
