@@ -5,7 +5,7 @@ import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {resolve} from 'node:path';
 const base='http://localhost:8787';
 const [account]=JSON.parse(await readFile('test-results/private-fixtures.local.json','utf8'));
-const manifest=JSON.parse(await readFile('client/src/private/model-manifest.json','utf8'));
+const manifest=JSON.parse(await readFile('client/src/ai/model-manifest.json','utf8'));
 await mkdir('test-results',{recursive:true});
 const context=await chromium.launchPersistentContext(resolve('test-results/private-ai-profile'),{channel:'chrome',headless:true,viewport:{width:1440,height:950}}),page=await context.newPage();
 const report={at:new Date().toISOString(),base,model:'Qwen2.5-Coder-0.5B',requests:0,errors:[]};

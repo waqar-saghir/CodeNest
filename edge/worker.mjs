@@ -1,3 +1,8 @@
+// NOTE: Active routes are /api/health and /api/v2/* (see private-api.mjs). Everything below that
+// serves /api/session, /api/rooms, ... belongs to the retired guest pilot: when RELEASE is
+// 'private-learning-2' those paths answer 410. The Room class stays exported and bound (ROOMS) only
+// because removing a Durable Object class needs a `deleted_classes` migration, which destroys
+// its stored data. Do that deliberately, not as part of a cleanup. Gate (rate limits) is still live.
 import { DurableObject } from 'cloudflare:workers';
 import * as Y from 'yjs';
 import { getMission } from '../shared/missions.mjs';

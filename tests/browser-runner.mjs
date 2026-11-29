@@ -1,5 +1,5 @@
 import {missions} from '/shared/missions.mjs';
-import {createRunner} from '/client/src/pilot/runner.js';
+import {createRunner} from '/client/src/python/runner.js';
 const results=[],list=document.querySelector('#results'),status=document.querySelector('#status');
 let stopped=false,stopWhenReady=false,readyAt=0;const runtimeMessages=[];
 const runner=createRunner(e=>{if(e.type==='loading')runtimeMessages.length=0;if(e.type==='ready'&&stopWhenReady){readyAt=performance.now();setTimeout(()=>runner.stop(),100);}if(e.type==='error'||e.type==='output'){runtimeMessages.push(e.text);document.querySelector('#details').textContent=runtimeMessages.join('\n');}});

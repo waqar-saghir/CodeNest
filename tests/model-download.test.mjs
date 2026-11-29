@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {downloadModel,inspectModel} from '../client/src/private/model-download.js';
+import {downloadModel,inspectModel} from '../client/src/ai/model-download.js';
 const MB=1024*1024;
 function fixture(bytes){
   const buckets=new Map();globalThis.location={origin:'http://model-test.invalid'};

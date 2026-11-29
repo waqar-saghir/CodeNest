@@ -6,8 +6,9 @@ import {missions} from '../shared/missions.mjs';
 import {sourceFingerprint} from './source-fingerprint.mjs';
 const results=[];let failures=0;
 const record=(name,passed,detail='')=>{results.push({name,passed,detail});if(!passed)failures++;console.log(`${passed?'PASS':'FAIL'} ${name}${detail?' — '+detail:''}`);};
-const files=['client/src/main.jsx','client/vite.config.js'];
-for(const dir of ['edge','shared','client/src/pilot','client/src/private'])files.push(...(await readdir(dir)).filter(f=>/\.(jsx?|mjs)$/.test(f)).map(f=>dir+'/'+f));
+const files=['client/vite.config.js'];
+async function collect(dir){for(const item of await readdir(dir,{withFileTypes:true})){const path=dir+'/'+item.name;if(item.isDirectory())await collect(path);else if(/\.(jsx?|mjs)$/.test(item.name))files.push(path);}}
+for(const dir of ['edge','shared','client/src'])await collect(dir);
 for(const file of files){
   try{
     const tree=parse(await readFile(file,'utf8'),{sourceType:'module',plugins:['jsx']});

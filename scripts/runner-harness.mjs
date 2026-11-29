@@ -9,8 +9,8 @@ let networkProbeRequests=0;
 const routes=new Map([
   ['/','tests/browser-runner.html'],
   ['/tests/browser-runner.mjs','tests/browser-runner.mjs'],
-  ['/client/src/pilot/runner.js','client/src/pilot/runner.js'],
-  ['/client/src/pilot/python-worker.js','client/src/pilot/python-worker.js'],
+  ['/client/src/python/runner.js','client/src/python/runner.js'],
+  ['/client/src/python/python-worker.js','client/src/python/python-worker.js'],
   ['/shared/missions.mjs','shared/missions.mjs'],
 ]);
 const runtime=new Set(['pyodide.js','pyodide.asm.js','pyodide.asm.wasm','python_stdlib.data','pyodide-lock.json','manifest.json']);

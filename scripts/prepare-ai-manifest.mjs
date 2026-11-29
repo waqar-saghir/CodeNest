@@ -19,5 +19,5 @@ const wasm=`https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/${gh.sh
 const bytes=new Uint8Array(await (await get(wasm)).arrayBuffer());
 manifest.push({url:wasm,bytes:bytes.byteLength,sha256:createHash('sha256').update(bytes).digest('hex'),cache:'webllm/wasm'});
 const total=manifest.reduce((sum,item)=>sum+item.bytes,0);if(total>=1000000000)throw Error('Model exceeds the 1 GB budget');
-await writeFile('client/src/private/model-manifest.json',JSON.stringify({id:'Qwen2.5-Coder-0.5B-Instruct-q4f16_1-MLC',base,wasm,total,gpuMB:944.62,context:4096,revision,files:manifest},null,2)+'\n');
+await writeFile('client/src/ai/model-manifest.json',JSON.stringify({id:'Qwen2.5-Coder-0.5B-Instruct-q4f16_1-MLC',base,wasm,total,gpuMB:944.62,context:4096,revision,files:manifest},null,2)+'\n');
 console.log(JSON.stringify({model:repo,files:manifest.length,totalBytes:total,under1GB:total<1000000000,downloaded:'Metadata, tokenizer and model library only; no weight shards'}));
